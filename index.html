@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>TapTop TT</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <link rel="icon" type="image/png" href="favico.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+  :root { --vh: 1vh; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    min-height: 100%;
+    overflow: auto;
+  }
+  body {
+    background: #111;
+    color: #fff;
+    font-family: 'Montserrat', Arial, sans-serif;
+    font-weight: 700;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  #main-flex-container {
+    display: flex;
+    flex-direction: column;
+    /* use dynamic --vh to avoid mobile 100vh issues (split-screen, address bar) */
+    height: calc(var(--vh) * 100);
+    width: 100%;
+  }
+  #teleprompter-area {
+    /* use flexible sizing instead of forcing 100vh */
+    flex: 1 1 auto;
+    max-height: calc(var(--vh) * 85);
+    min-height: 300px;
+    width: 100%;
+    justify-content: center;
+    align-items: center;
+    display: flex;
+    background: #111;
+  }
+    #teleprompter-container {
+      width: 100%;
+      height: 100%;
+      max-width: 1920px;
+      max-height: 100%;
+
+      margin: 0 auto;
+      box-sizing: border-box;
+      overflow: auto;
+      background: #b700ff;
+      position: relative;
+    }
+    #counter {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 6rem;
+      color: #fff;
+      z-index: 9999;
+      text-align: center;
+      pointer-events: none;
+    }
+    #teleprompter-text {
+      position: absolute;
+      width: 100%;
+      line-height: 1.5;
+      transition: transform 0.2s;
+      color: #000;
+      white-space: nowrap;
+      overflow: auto;
+      text-overflow: ellipsis;
+      font-size: 1rem;
+      margin-left: 2px;
+      margin-right: 2px;
+    }
+
+    @media (max-width: 700px) {
+      #teleprompter-area {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+    @media (max-width: 1100px) {
+      #teleprompter-container {
+        width: 100vw;
+        max-width: 1070px;
+      }
+      #teleprompter-text {
+        font-size: clamp(0.8rem, 8vw, 2rem);
+      }
+    }
+    .hidden {
+      display: none !important;
+    }
+    #file-input {
+      display: none;
+    }
+    /* Kolory dla pierwszego i drugiego wiersza */
+    .zero-row {
+      color: #e2b4dc !important;
+    }
+    .first-row {
+      color: #ffffff !important;
+    }
+    .second-row {
+      color: #e4c0e1 !important;
+    }
+    .transparent {
+      opacity: 0.3;
+    }
+    .steady-cursor {
+      background: rgb(0, 174, 255);
+      color: #000;
+      font-weight: bold;
+      animation: none;
+    }
+    #bpm-counter {
+      position: absolute;
+      left: 20px;
+      top: 20px;
+      font-size: 2rem;
+      color: #fff;
+      display: none; /* Hide by default, show only when teleprompter is visible */
+    }
+    .touch-zone {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  z-index: 100;
+}
+#left-zone {
+  left: 0;
+  width: 33.33%;
+}
+#center-zone {
+  left: 33.33%;
+  width: 33.34%;
+}
+#right-zone {
+  left: 66.67%;
+  width: 33.33%;
+}
+#paypal-box {
+  width: 100%;
+  min-height: 200px;         /* Match iframe height for consistency */
+  max-height: none;         /* Remove max-height restriction */
+  background: rgba(15,15,15,0);
+  display: flex;
+  justify-content: center;
+  align-items: center;        /* Use center for vertical alignment */
+  box-sizing: border-box;
+  position: relative;
+  z-index: 20;
+  color: white;
+}
+#paypal-box iframe {
+  width: 100%;
+  height: 120px;
+  border: none;
+  display: block;
+  color: white;             /* Ensure iframe is block-level */
+}
+@media (max-width: 700px) {
+  #paypal-box {
+    min-height: 80px;
+    color: white;
+  }
+  #paypal-box iframe {
+    height: 80px;
+    color: white;
+  }
+}
+
+/* two-column row layout: left = number column, right = text */
+.line-row {
+  display: flex;
+  align-items: baseline;
+  box-sizing: border-box;
+  padding: 6px 8px;
+}
+.line-num {
+  width: 88px;               /* fixed width for number column */
+  flex: 0 0 88px;
+  text-align: right;
+  padding-right: 12px;
+  box-sizing: border-box;
+  color: #fff;
+  font-weight: bold;
+}
+.line-text {
+  flex: 1 1 auto;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* keep existing ghost-number CSS */
+.ghost-number {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+/* when teleprompter-text has .tight-lines, force single line-height */
+#teleprompter-text.tight-lines .line-row,
+#teleprompter-text.tight-lines .line-text {
+  line-height: 1 !important;
+}
+  /* Footer links placed below the colored scroll container */
+  #site-footer {
+    text-align: center;
+    padding: 10px 12px;
+    font-size: 14px;
+    color: #96b8c5;
+    background: transparent;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  #site-footer a {
+    color: #7cc3e4;
+    text-decoration: underline;
+    margin: 0 8px;
+  }
+  </style>
+</head>
+<!-- Google tag (gtag.js) kept as in original -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-9ZPE5F8SMV"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-9ZPE5F8SMV');
+</script>
+<body>
+  <div id="main-flex-container">
+    <div id="teleprompter-area">
+      <div id="teleprompter-container" style="position:relative;">
+        <div id="teleprompter-text"></div>
+      
+        <!-- BPM Tapper UI START -->
+        <div id="bpm-tapper" style="width:100%;text-align:center;margin-top:40px;">
+          <div style="font-size:2rem;margin-bottom:10px;">Tap the <b>spacebar</b> to set BPM</div>
+          <div id="bpm-value" style="font-size:3rem;margin:20px 0;">0</div>
+          <button id="done-btn" style="font-size:1.2rem;padding:10px 30px;">Done</button>
+        </div>
+        <!-- BPM Tapper UI END -->,,,
+        <!-- Mobile Touch Zones (Horizontal) -->
+        <div id="left-zone" class="touch-zone"></div>
+        <div id="center-zone" class="touch-zone"></div>
+        <div id="right-zone" class="touch-zone"></div>
+      </div>
+    </div>
+
+  <footer id="site-footer" aria-label="Site footer">
+    <a href="https://soundcloud.com/emedee" target="_blank" rel="noopener noreferrer">Copyright</a>
+    <a href="https://amadefelix.shop/log.txt" target="_blank" rel="noopener noreferrer">changelog.txt</a>
+  </footer>
+
+  <div id="counter" style="position:absolute; top:10px; right:10px; font-size:2rem; color:#fff;"></div>
+  <div id="bpm-counter"></div>
+
+  <!-- Hidden file input for openFilePicker / openBtn -->
+  <input id="file-input" type="file" accept=".txt" style="display:none">
+
+  <!-- Inlined scripts: disable-right-click + teleprompter logic (offline banner removed) -->
+  <script>
+  // disable-right-click.js inlined
+  function disableRightClick(e) {
+      e.preventDefault();
+  }
+  document.querySelector('div')?.addEventListener('contextmenu', disableRightClick);
+  document.querySelector('img')?.addEventListener('contextmenu', disableRightClick);
+  document.addEventListener('contextmenu', disableRightClick);
+  </script>
+  <script>
+  (function(){
+  const isFile = location.protocol === 'file:';
+  const bannerId = 'offline-banner';
+  let orchestratorLoaded = false;
+
+  function showOfflineBanner() {
+    if (document.getElementById(bannerId)) return;
+    const b = document.createElement('div');
+    b.id = bannerId;
+    b.textContent = 'Offline — failed to load app. Tap to retry.';
+    Object.assign(b.style, {
+      position: 'fixed',
+      left: '0',
+      right: '0',
+      top: '0',
+      padding: '25px 25px',
+      background: '#b71d1c',
+      color: '#fff',
+      textAlign: 'center',
+      zIndex: 99999,
+      fontWeight: 'bold'
+    });
+    b.style.cursor = 'pointer';
+    b.addEventListener('click', () => {
+      try { loadOrchestrator(); } catch (e) { /* ignore */ }
+    });
+    document.body.appendChild(b);
+  }
+
+  function removeOfflineBanner() {
+    const b = document.getElementById(bannerId);
+    if (b) b.remove();
+  }
+
+  async function loadOrchestrator() {
+    if (orchestratorLoaded) return;
+    orchestratorLoaded = true;
+    
+    try {
+      const { initTeleprompter } = await import('./orchestrator.js');
+      await initTeleprompter();
+      removeOfflineBanner();
+    } catch (err) {
+      console.error('Failed to load orchestrator:', err);
+      showOfflineBanner();
+    }
+  }
+
+  function triggerOnFirstInteraction() {
+    // Load orchestrator on FIRST tap/click/key press
+    const loadOnce = () => {
+      loadOrchestrator();
+      // Remove listener after first interaction
+      document.removeEventListener('click', loadOnce);
+      document.removeEventListener('touchstart', loadOnce);
+      document.removeEventListener('keydown', loadOnce);
+    };
+
+    document.addEventListener('click', loadOnce);
+    document.addEventListener('touchstart', loadOnce);
+    document.addEventListener('keydown', loadOnce);
+  }
+
+  function init() {
+    if (isFile || navigator.onLine) {
+      // Don't load immediately — wait for first interaction
+      triggerOnFirstInteraction();
+    } else {
+      showOfflineBanner();
+    }
+
+    window.addEventListener('online', () => {
+      if (!orchestratorLoaded) {
+        triggerOnFirstInteraction();
+        removeOfflineBanner();
+      }
+    });
+    window.addEventListener('offline', () => {
+      showOfflineBanner();
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+  })();
+  </script>
+  <!-- Orchestrator modules loaded dynamically on first interaction -->
+  <script>
+  // Dynamic viewport unit: keeps CSS `--vh` in sync with the visible viewport
+  // This is the ONLY synchronous code that needs to run immediately for proper mobile 100vh handling
+  function updateVhVariable() {
+    const height = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    document.documentElement.style.setProperty('--vh', `${height * 0.01}px`);
+  }
+  updateVhVariable();
+  window.addEventListener('resize', updateVhVariable);
+  window.addEventListener('orientationchange', () => setTimeout(updateVhVariable, 50));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', updateVhVariable);
+  </script>
+
+</body>
+</html>
